@@ -17,6 +17,7 @@ async function walk(dir, base = '') {
   const out = [];
   for (const e of await fs.readdir(dir, { withFileTypes: true })) {
     if (e.name.startsWith('.') || e.name.startsWith('_')) continue;
+    if (!base && e.name === 'v2') continue; // prototype v2 : publié à part, avec son propre service worker
     const rel = base ? `${base}/${e.name}` : e.name;
     if (e.isDirectory()) out.push(...(await walk(path.join(dir, e.name), rel)));
     else if (!SKIP.has(rel)) out.push(rel);

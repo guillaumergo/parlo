@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Parlo v2 – prototype</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1b2430">
+<style>
+/* VOICE: outil de communication calme, fonctionnel, lisible de loin
+   IDEA: un classeur de communication en carton plastifié, 3 onglets de couleur
+   PICTURE: grandes cases-pictos, photos plein cadre pour les scènes
+   COLOUR/TYPE: fond clair, quotidien vert, jeu orange, urgence rouge ; Atkinson-like system sans
+   LAYOUT: barre fixe en haut (accueil, retour, message, URGENCE, roue), page en dessous */
+:root{color-scheme:light;--bg:#f4f6f8;--ink:#1b2430;--card:#fff;--line:#d5dce4;
+ --quot:#2f9e44;--quotL:#d3f9d8;--jeu:#e8590c;--jeuL:#ffe8cc;--urg:#d6336c;--urgR:#e03131;--urgL:#ffe3e3;--blue:#1c7ed6}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;user-select:none;touch-action:manipulation}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;gap:8px;align-items:stretch;padding:8px;background:#fff;border-bottom:2px solid var(--line)}
+header button{border:0;border-radius:14px;font:inherit;font-weight:700;cursor:pointer}
+.hb{background:#e9eef3;min-width:64px;font-size:28px!important}
+#msg{flex:1;display:flex;align-items:center;gap:6px;background:#f8f9fa;border:2px solid var(--line);border-radius:14px;padding:4px 8px;overflow-x:auto;overflow-y:hidden;cursor:pointer;min-height:76px}
+#msg .tk{display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:16px;flex:none;padding:0 4px}
+#msg .tk img{height:42px}#msg .tk .em{font-size:34px;line-height:42px}
+#msg .ph{color:#8a96a3;font-weight:600;font-size:16px;padding-left:6px}
+#msg.speaking{border-color:var(--blue);background:#e7f5ff}
+.mb{background:#e9eef3;min-width:58px;font-size:26px!important}
+#urgBtn{background:var(--urgR);color:#fff;padding:0 18px;font-size:20px;display:flex;align-items:center;gap:8px}
+#gear{background:transparent;font-size:30px;width:52px;position:relative}
+#gear .dots{position:absolute;bottom:2px;left:0;right:0;font-size:11px;color:#888}
+#title{padding:6px 14px 0;font-size:20px;font-weight:800;display:flex;align-items:center;gap:10px}
+#title .tag{font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;background:#e9eef3}
+main{flex:1;min-height:0;overflow:auto;padding:10px 12px 16px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}
+.cell{background:var(--card);border:3px solid var(--line);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;min-height:118px;cursor:pointer;font-weight:800;font-size:19px;text-align:center;transition:transform .08s}
+.cell:active,.cell.hit{transform:scale(.95);border-color:var(--blue)}
+.cell .sym{flex:1;display:flex;align-items:center;justify-content:center;width:100%;min-height:70px}
+.cell .sym img{max-width:100%;max-height:110px;object-fit:contain;border-radius:10px}
+.cell .sym .em{font-size:58px;line-height:1}
+.cell.folder{border-style:solid;border-width:3px 3px 10px}
+.grid.fit{height:100%;grid-auto-rows:minmax(0,1fr)}.grid.fit .cell{min-height:0}.grid.fit .cell .sym{min-height:0}.grid.fit .cell .sym img{max-height:100%;height:100%}.grid.fit .cell .sym .em{font-size:clamp(30px,6vh,58px)}
+.cell.P{background:#fff3bf;border-color:#f2c200}.cell.V{background:#d3f9d8;border-color:#37b24d}.cell.A{background:#d0ebff;border-color:#339af0}.cell.N{background:#ffe8cc;border-color:#fd7e14}.cell.M{background:#f1f3f5;border-color:#adb5bd}.cell.T{background:#c3fae8;border-color:#20c997}.cell.S{background:#ffdeeb;border-color:#e64980}
+.cell.F{background:#e7f5ff;border-color:#1c7ed6;border-width:3px 3px 10px}.cell.F.u{background:var(--urgL);border-color:var(--urgR)}
+.cell .lb{line-height:1.1;order:-1}.cell{position:relative}.cell.F{background:#99e9f2;border-color:#1098ad;border-width:3px}.cell.F::after{content:'';position:absolute;top:0;right:0;border-style:solid;border-width:0 18px 18px 0;border-color:transparent #1b2430 transparent transparent;border-top-right-radius:12px}
+.grid.fit{gap:6px}.grid.fit .cell{font-size:clamp(13px,1.6vw,18px);border-width:2px;border-radius:12px;padding:3px}.grid.fit .cell.F{border-width:2px}
+.cell.q{background:var(--quotL);border-color:var(--quot)} .cell.j{background:var(--jeuL);border-color:var(--jeu)} .cell.u{background:var(--urgL);border-color:var(--urg)}
+.doors{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));height:100%}
+.door{border:0;border-radius:26px;color:#fff;font-family:inherit;font-weight:800;font-size:34px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:pointer;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+.door .em{font-size:96px}
+.door.q{background:var(--quot)}.door.j{background:var(--jeu)}.door.u{background:var(--urgR)}
+.empty{grid-column:1/-1;border:3px dashed var(--line);border-radius:18px;padding:22px;text-align:center;color:#5c6b7a;background:#fff}
+/* scène photo */
+.scene{position:relative;margin:0 auto;max-width:100%;max-height:100%;display:inline-block}
+.sceneWrap{height:100%;display:flex;align-items:center;justify-content:center}
+.scene img{display:block;max-width:100%;max-height:calc(100vh - 150px);border-radius:14px}
+.zone{position:absolute;border:3px solid transparent;border-radius:12px;cursor:pointer}
+.showZones .zone{border-color:rgba(28,126,214,.75);background:rgba(28,126,214,.08)}
+.zone.hit{border-color:#fab005!important;background:rgba(250,176,5,.35)!important}
+.zone .lab{position:absolute;left:0;right:0;bottom:100%;text-align:center;font-weight:800;font-size:15px;color:#fff;text-shadow:0 1px 3px #000;display:none}
+.showLabels .zone .lab{display:block}
+/* silhouette */
+.bodyWrap{display:flex;gap:16px;height:100%;align-items:stretch}
+.bodyWrap svg{flex:1;height:100%}
+.bp{fill:#ffd8a8;stroke:#c97b3a;stroke-width:3;cursor:pointer}
+.bp.hit{fill:#ff8787}
+.side{display:flex;flex-direction:column;gap:10px;width:220px}.side .cell{min-height:0;flex:1;font-size:17px;padding:4px}.side .cell .sym{min-height:0}.side .cell .sym .em{font-size:40px}.side .cell .sym img{max-height:60px}.bodyWrap{height:100%}
+/* panneaux */
+.ov{position:fixed;inset:0;background:rgba(15,23,32,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.pane{background:#fff;border-radius:20px;max-width:900px;width:100%;max-height:96vh;overflow:auto;padding:18px 20px}
+.pane h2{margin:0 0 6px;font-size:24px}.pane h3{margin:16px 0 6px;font-size:18px}
+.pane p{margin:6px 0;color:#41505e}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-family:inherit;font-weight:700;font-size:17px;background:#e9eef3;cursor:pointer;min-height:48px}
+.btn.pri{background:var(--blue);color:#fff}.btn.dang{background:#fff0f0;color:#c92a2a}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.choice{flex:1;min-width:200px;border:3px solid var(--line);border-radius:16px;padding:14px;background:#fff;cursor:pointer;text-align:left;font:inherit}
+.choice b{display:block;font-size:19px;margin-bottom:4px}
+.choice.on{border-color:var(--blue);background:#e7f5ff}
+input[type=text],select{font-family:inherit;font-size:17px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;width:100%}
+label.tg{display:flex;gap:10px;align-items:center;padding:8px 0;font-weight:600}
+label.tg input{width:24px;height:24px}
+.steps{display:flex;gap:6px;margin:4px 0 10px}.steps span{flex:1;height:6px;border-radius:9px;background:#e9eef3}.steps span.on{background:var(--blue)}
+.drawBox{position:relative;display:inline-block;touch-action:none;max-width:100%}
+.drawBox img{display:block;max-width:100%;max-height:58vh;border-radius:10px}
+.drawBox .r{position:absolute;border:3px solid #1c7ed6;background:rgba(28,126,214,.15);border-radius:8px}
+.drawBox .r i{position:absolute;top:-14px;left:-14px;background:#1c7ed6;color:#fff;font-style:normal;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px}
+.zl{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:6px 0}
+.zl .n{background:#1c7ed6;color:#fff;font-weight:800;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.zl canvas{display:none}
+.thumb{width:60px;height:60px;object-fit:cover;border-radius:8px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1b2430;color:#fff;padding:10px 18px;border-radius:12px;font-weight:700;display:none;z-index:99}
+.parentBar{background:#fff3bf;border-bottom:2px solid #fcc419;padding:6px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700}
+.note{font-size:13px;color:#6b7785}
+.sec{grid-column:1/-1;font-weight:800;font-size:15px;color:#41505e;margin:4px 0 -4px}
+.cell.add{border-style:dashed;background:#fff;color:#1c7ed6}
+.parentMode #main .grid .cell{touch-action:none}.cell.over{outline:4px solid #fab005;outline-offset:2px}
+.cell.slot{background:transparent;border:2px dashed #dee2e6;color:#1c7ed6;font-size:30px;cursor:default}
+.cell .ed{position:absolute;bottom:2px;left:2px;background:#fab005;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:2}
+.edt{display:grid;grid-template-columns:110px repeat(7,minmax(0,1fr));gap:6px;height:100%;grid-template-rows:auto repeat(5,minmax(0,1fr))}
+.edt .hd{font-weight:800;text-align:center;padding:6px;border-radius:10px;background:#e9eef3}.edt .hd.today{background:#1c7ed6;color:#fff}
+.edt .mo{font-weight:700;display:flex;align-items:center;font-size:15px;padding-left:4px}
+.edt .sl{background:#fff;border:2px solid var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:2px;font-weight:700;font-size:13px;text-align:center;overflow:hidden}
+.edt .sl img{max-height:60%;max-width:90%;object-fit:contain}.edt .sl .em{font-size:30px}
+.edt .sl.today{border-color:#1c7ed6;background:#e7f5ff}.edt .sl.midi{background:#fff9db}
+.edt .sl.vide{color:#adb5bd;font-weight:500}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}
+@media(max-width:700px){.doors{grid-template-columns:1fr}.door{flex-direction:row;font-size:26px}.door .em{font-size:56px}.grid{--cols:2!important}#urgBtn .t{display:none}.side{width:150px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="hb" id="homeBtn" aria-label="Accueil">🏠</button>
+    <button class="hb" id="backBtn" aria-label="Retour">⬅️</button>
+    <div id="msg" aria-live="polite" title="Toucher pour dire la phrase"></div>
+    <button class="hb mb" id="delBtn" aria-label="Effacer le dernier mot">⌫</button>
+    <button class="hb mb" id="clrBtn" aria-label="Tout effacer">🗑️</button>
+    <button id="urgBtn"><span style="font-size:26px">🚨</span><span class="t">Urgence</span></button>
+    <button id="gear" aria-label="Paramètres (3 appuis)">⚙️<span class="dots"></span></button>
+  </header>
+  <div id="parentBar" class="parentBar" hidden>Mode parent : ✏️ pour modifier une case
+    <button class="btn pri" id="pbNew">➕ Nouvelle page photo</button>
+    <button class="btn" id="pbEditPage" hidden>🗑️ Supprimer cette page</button>
+    <button class="btn" id="pbExit">🔒 Verrouiller</button>
+  </div>
+  <div id="title"></div>
+  <main id="main"></main>
+</div>
+<div id="toast"></div>
+<input type="file" id="fileIn" accept="image/*" hidden>
+<script>
+/*
+ * Parlo — moteur de grammaire hors ligne (sans IA, sans internet).
+ *
+ *  - Sujet + verbe : le premier verbe qui suit un sujet est conjugué, les suivants restent à l'infinitif
+ *      je + vouloir + jouer         → je veux jouer
+ *  - Temps donné par les cases hier / maintenant / demain :
+ *      hier + je + manger           → hier j'ai mangé        (passé composé)
+ *      demain + maman + venir       → demain maman va venir  (futur proche)
+ *  - Négation : « pas », « jamais », « rien » encadrent le verbe conjugué avec « ne »
+ *      je + pas + manger            → je ne mange pas
+ *  - Verbes pronominaux : se laver, s'asseoir…   je + se laver → je me lave
+ *  - Sans sujet, le mot reste tel quel.
+ *  - Élisions : je ai → j'ai, ne aime → n'aime…
+ */
+(function (root) {
+  /* ---------------- Verbes irréguliers ----------------
+   * [infinitif, présent (je|tu|il|nous|vous|ils), participe passé, préfixes autorisés]
+   * Les préfixes permettent de conjuguer les dérivés (revenir, comprendre…).
+   */
+  const IRR = [
+    ['être', 'suis|es|est|sommes|êtes|sont', 'été'],
+    ['avoir', 'ai|as|a|avons|avez|ont', 'eu'],
+    ['aller', 'vais|vas|va|allons|allez|vont', 'allé'],
+    ['faire', 'fais|fais|fait|faisons|faites|font', 'fait', 're dé satis'],
+    ['dire', 'dis|dis|dit|disons|dites|disent', 'dit', 're'],
+    ['pouvoir', 'peux|peux|peut|pouvons|pouvez|peuvent', 'pu'],
+    ['vouloir', 'veux|veux|veut|voulons|voulez|veulent', 'voulu'],
+    ['savoir', 'sais|sais|sait|savons|savez|savent', 'su'],
+    ['devoir', 'dois|dois|doit|devons|devez|doivent', 'dû'],
+    ['venir', 'viens|viens|vient|venons|venez|viennent', 'venu', 're de sou par inter pré'],
+    ['tenir', 'tiens|tiens|tient|tenons|tenez|tiennent', 'tenu', 'ob re main con sou ap at dé'],
+    ['prendre', 'prends|prends|prend|prenons|prenez|prennent', 'pris', 'ap com re sur entre'],
+    ['mettre', 'mets|mets|met|mettons|mettez|mettent', 'mis', 're per pro ad com sou trans'],
+    ['voir', 'vois|vois|voit|voyons|voyez|voient', 'vu', 're'],
+    ['boire', 'bois|bois|boit|buvons|buvez|boivent', 'bu'],
+    ['lire', 'lis|lis|lit|lisons|lisez|lisent', 'lu', 're é'],
+    ['crire', 'cris|cris|crit|crivons|crivez|crivent', 'crit', 'é ré dé ins pres'],
+    ['dormir', 'dors|dors|dort|dormons|dormez|dorment', 'dormi', 'en ren'],
+    ['partir', 'pars|pars|part|partons|partez|partent', 'parti', 're'],
+    ['sortir', 'sors|sors|sort|sortons|sortez|sortent', 'sorti', 'res'],
+    ['sentir', 'sens|sens|sent|sentons|sentez|sentent', 'senti', 'res con pres'],
+    ['mentir', 'mens|mens|ment|mentons|mentez|mentent', 'menti', 'dé'],
+    ['servir', 'sers|sers|sert|servons|servez|servent', 'servi', 'des res'],
+    ['courir', 'cours|cours|court|courons|courez|courent', 'couru', 'par se re ac con pour'],
+    ['ouvrir', 'ouvre|ouvres|ouvre|ouvrons|ouvrez|ouvrent', 'ouvert', 'r entr'],
+    ['couvrir', 'couvre|couvres|couvre|couvrons|couvrez|couvrent', 'couvert', 'dé re'],
+    ['offrir', 'offre|offres|offre|offrons|offrez|offrent', 'offert'],
+    ['souffrir', 'souffre|souffres|souffre|souffrons|souffrez|souffrent', 'souffert'],
+    ['cueillir', 'cueille|cueilles|cueille|cueillons|cueillez|cueillent', 'cueilli', 'ac re'],
+    ['rire', 'ris|ris|rit|rions|riez|rient', 'ri', 'sou'],
+    ['naître', 'nais|nais|naît|naissons|naissez|naissent', 'né', 're'],
+    ['connaître', 'connais|connais|connaît|connaissons|connaissez|connaissent', 'connu', 're'],
+    ['paraître', 'parais|parais|paraît|paraissons|paraissez|paraissent', 'paru', 'dis ap re'],
+    ['croire', 'crois|crois|croit|croyons|croyez|croient', 'cru'],
+    ['vivre', 'vis|vis|vit|vivons|vivez|vivent', 'vécu', 're sur'],
+    ['suivre', 'suis|suis|suit|suivons|suivez|suivent', 'suivi', 'pour'],
+    ['battre', 'bats|bats|bat|battons|battez|battent', 'battu', 'com dé ab'],
+    ['plaire', 'plais|plais|plaît|plaisons|plaisez|plaisent', 'plu', 'dé com'],
+    ['taire', 'tais|tais|tait|taisons|taisez|taisent', 'tu'],
+    ['asseoir', 'assois|assois|assoit|assoyons|assoyez|assoient', 'assis', 'r'],
+    ['mourir', 'meurs|meurs|meurt|mourons|mourez|meurent', 'mort'],
+    ['fuir', 'fuis|fuis|fuit|fuyons|fuyez|fuient', 'fui', 's\'en'],
+    ['appeler', 'appelle|appelles|appelle|appelons|appelez|appellent', 'appelé', 'r'],
+    ['jeter', 'jette|jettes|jette|jetons|jetez|jettent', 'jeté', 're pro'],
+    ['envoyer', 'envoie|envoies|envoie|envoyons|envoyez|envoient', 'envoyé', 'r'],
+    ['falloir', 'faut|faut|faut|faut|faut|faut', 'fallu'],
+    ['pleuvoir', 'pleut|pleut|pleut|pleut|pleut|pleuvent', 'plu'],
+    // familles par terminaison (s'appliquent à tout verbe qui finit ainsi)
+    ['cevoir', 'çois|çois|çoit|cevons|cevez|çoivent', 'çu', '*'],
+    ['uire', 'uis|uis|uit|uisons|uisez|uisent', 'uit', '*'],
+    ['indre', 'ins|ins|int|ignons|ignez|ignent', 'int', '*'],
+  ].map(([inf, pres, pp, pre]) => ({ inf, pres: pres.split('|'), pp, pre: pre ? pre.split(' ') : [] }));
+
+  // Verbes conjugués avec « être » au passé composé (+ tous les pronominaux)
+  const ETRE_AUX = new Set(('aller venir revenir devenir arriver partir repartir sortir entrer rentrer rester ' +
+    'tomber retomber monter remonter descendre redescendre retourner naître mourir décéder').split(' '));
+
+  // Verbes du 2e groupe (-ir → -issons)
+  const GROUP2 = new Set(('finir choisir grandir remplir réussir rougir salir punir obéir réfléchir guérir nourrir ' +
+    'applaudir atterrir bâtir agir ralentir vieillir maigrir grossir saisir avertir établir fournir garantir unir ' +
+    'pâlir jaillir rôtir ravir polir bondir frémir accomplir désobéir envahir éblouir étourdir rafraîchir ' +
+    'refroidir réjouir démolir épanouir fleurir franchir gémir trahir vomir noircir blanchir jaunir verdir ' +
+    'durcir mûrir aplatir arrondir élargir affaiblir assouplir enrichir appauvrir rajeunir enlaidir embellir').split(' '));
+
+  const SUBJECTS = {
+    je: { p: 0 }, "j'": { p: 0 }, tu: { p: 1 }, il: { p: 2, g: 'm' }, elle: { p: 2, g: 'f' }, on: { p: 2, g: 'm' },
+    nous: { p: 3 }, vous: { p: 4 }, ils: { p: 5, g: 'm' }, elles: { p: 5, g: 'f' },
+    'tout le monde': { p: 2, g: 'm' },
+  };
+  // Personnes : genre (pour l'accord du participe avec « être »)
+  const FEMININE = new Set(('maman mère sœur soeur mamie mémé grand-mère tata tante copine amie maîtresse ' +
+    'éducatrice infirmière fille dame madame cousine marraine nounou maîtresse').split(' '));
+  const NOT_SUBJECT = new Set(['moi', 'toi', 'personne', 'lui', 'eux']);
+
+  const TENSE_MARKERS = {
+    hier: 'past', 'avant-hier': 'past', avant: 'past', 'ce matin': 'past', 'tout à l\'heure': null,
+    'la semaine dernière': 'past', 'déjà': 'past',
+    demain: 'future', 'après-demain': 'future', 'plus tard': 'future', bientôt: 'future', 'tout à l’heure': null,
+    'la semaine prochaine': 'future', après: 'future', 'ce soir': 'future',
+    maintenant: 'present', "aujourd'hui": 'present', 'tout de suite': 'present',
+  };
+  const NEG_WORDS = new Set(['pas', 'jamais', 'rien', 'plus jamais']);
+  const NE_WORDS = new Set(['ne', "n'"]);
+  const COORD = new Set(['et', 'mais', 'puis', 'ou', 'alors', 'après']);
+
+  const REFL = ['me', 'te', 'se', 'nous', 'vous', 'se'];
+  const VOWEL = /^[aeiouyhàâäéèêëîïôöûüœæ]/i;
+  const H_ASPIRE = /^(hurl|hai|haï|hach|hant|hasard|haut|heurt|hiss|hon|hoqu|huer|hutt)/i;
+
+  const norm = (s) => String(s || '').trim().toLowerCase().replace(/’/g, "'");
+
+  /* ---------------- Analyse d'un verbe ---------------- */
+
+  function findIrregular(inf) {
+    for (const v of IRR) {
+      if (inf === v.inf) return { v, prefix: '' };
+      if (inf.endsWith(v.inf) && inf.length > v.inf.length) {
+        const prefix = inf.slice(0, -v.inf.length);
+        if (v.pre.includes('*') || v.pre.includes(prefix)) return { v, prefix };
+      }
+    }
+    return null;
+  }
+
+  /** Conjugue un verbe (sans pronom réfléchi) : renvoie {pres:[6], pp} ou null si inconnu. */
+  function paradigm(inf) {
+    const irr = findIrregular(inf);
+    if (irr) return { pres: irr.v.pres.map((f) => irr.prefix + f), pp: irr.prefix + irr.v.pp };
+    if (inf.endsWith('er') && inf.length > 2) {
+      const st = inf.slice(0, -2);
+      let strong = st; // radical pour je, tu, il, ils
+      if (/[ou]y$/.test(st)) strong = st.slice(0, -1) + 'i';
+      else if (/e[bcdfgjklmnpqrstvz]$/.test(st)) strong = st.replace(/e([bcdfgjklmnpqrstvz])$/, 'è$1');
+      else if (/é[^aeiouyéèêëàâîïôûù]+$/.test(st)) strong = st.replace(/é([^aeiouyéèêëàâîïôûù]+)$/, 'è$1');
+      let nous = st;
+      if (st.endsWith('g')) nous = st + 'e';
+      else if (st.endsWith('c')) nous = st.slice(0, -1) + 'ç';
+      return { pres: [strong + 'e', strong + 'es', strong + 'e', nous + 'ons', st + 'ez', strong + 'ent'], pp: st + 'é' };
+    }
+    if (inf.endsWith('ir')) {
+      const st = inf.slice(0, -2);
+      // 2e groupe (liste + verbes inconnus en -ir par défaut)
+      return { pres: [st + 'is', st + 'is', st + 'it', st + 'issons', st + 'issez', st + 'issent'], pp: st + 'i', guess: !GROUP2.has(inf) };
+    }
+    if (inf.endsWith('dre')) {
+      const st = inf.slice(0, -2);
+      return { pres: [st + 's', st + 's', st, st + 'ons', st + 'ez', st + 'ent'], pp: st.slice(0, -1) + (st.endsWith('d') ? 'du' : 'u') };
+    }
+    return null;
+  }
+
+  /** Découpe « se laver les mains » → {refl:true, inf:'laver', rest:' les mains'} */
+  function parseVerb(text) {
+    let t = norm(text);
+    let refl = false;
+    const m = /^(se |s')(.+)$/.exec(t);
+    if (m) { refl = true; t = m[2]; }
+    const sp = t.indexOf(' ');
+    const head = sp < 0 ? t : t.slice(0, sp);
+    const rest = sp < 0 ? '' : t.slice(sp);
+    const para = paradigm(head);
+    if (!para) return null;
+    return { refl, inf: head, rest, para };
+  }
+
+  /** Reconnaît si un mot isolé est un verbe à l'infinitif connu (pour les mots tapés au clavier). */
+  function isKnownInfinitive(text) {
+    const t = norm(text).replace(/^(se |s')/, '');
+    if (/\s/.test(t)) return false;
+    if (findIrregular(t)) return true;
+    return GROUP2.has(t) || COMMON_ER.has(t);
+  }
+  const COMMON_ER = new Set(('aimer manger jouer regarder écouter parler marcher chanter danser sauter tomber ' +
+    'arrêter donner aider chercher trouver montrer laver fermer enlever pleurer travailler habiter rester ' +
+    'arriver entrer rentrer monter acheter penser demander porter passer tourner commencer lever coucher ' +
+    'habiller brosser coiffer goûter dessiner colorier découper coller ranger nager rouler pousser tirer ' +
+    'attraper lancer gagner continuer changer bouger caresser embrasser câliner téléphoner détester préférer ' +
+    'répéter essayer payer nettoyer appeler jeter promener baigner doucher reposer amuser fâcher calmer ' +
+    'énerver inquiéter ennuyer réveiller dépêcher sécher cuisiner préparer visiter voyager compter raconter').split(' '));
+
+  /* ---------------- Réalisation d'une forme conjuguée ---------------- */
+
+  function agree(pp, g, plural) {
+    let out = pp;
+    if (g === 'f' && !out.endsWith('e')) out += 'e';
+    if (plural && !/[sx]$/.test(out)) out += 's';
+    return out;
+  }
+
+  /**
+   * Conjugue un verbe pour un sujet.
+   * @returns {plain, withNeg} — forme sans négation (affichage) et avec négation (phrase)
+   */
+  function conjugate(pv, subj, tense, neg) {
+    const p = subj.p;
+    const plural = p >= 3;
+    const rp = pv.refl ? REFL[p] + ' ' : '';
+    const ne = neg ? 'ne ' : '';
+    const negW = neg ? ' ' + neg : '';
+    let plain, withNeg;
+    if (tense === 'past') {
+      const etre = pv.refl || ETRE_AUX.has(pv.inf);
+      const aux = (etre ? paradigm('être') : paradigm('avoir')).pres[p];
+      const pp = etre ? agree(pv.para.pp, subj.g, plural) : pv.para.pp;
+      plain = `${rp}${aux} ${pp}`;
+      withNeg = `${ne}${rp}${aux}${negW} ${pp}`;
+    } else if (tense === 'future') {
+      const aux = paradigm('aller').pres[p];
+      plain = `${aux} ${rp}${pv.inf}`;
+      withNeg = `${ne}${aux}${negW} ${rp}${pv.inf}`;
+    } else {
+      const f = pv.para.pres[p];
+      plain = `${rp}${f}`;
+      withNeg = `${ne}${rp}${f}${negW}`;
+    }
+    return { plain: plain + pv.rest, withNeg: withNeg + pv.rest };
+  }
+
+  /* ---------------- Analyse de la phrase ---------------- */
+
+  function classify(tok, opts) {
+    const t = norm(tok.text);
+    const gram = tok.gram || '';
+    if (gram === 'fixed') return { type: 'word' };
+    if (gram === 'subj-m' || gram === 'subj-f') return { type: 'subj', subj: { p: 2, g: gram === 'subj-f' ? 'f' : 'm' } };
+    if (t === "c'est") return { type: 'cest' };
+    if (SUBJECTS[t]) {
+      const s = { ...SUBJECTS[t] };
+      if (s.p === 0 || (s.p === 1 && opts.tuGender)) s.g = s.p === 0 ? opts.gender : opts.tuGender;
+      return { type: 'subj', subj: s };
+    }
+    if (tok.cat === 'P' && !NOT_SUBJECT.has(t)) {
+      return { type: 'subj', subj: { p: 2, g: FEMININE.has(t) ? 'f' : 'm' } };
+    }
+    if (t in TENSE_MARKERS) return { type: 'tense', tense: TENSE_MARKERS[t] };
+    if (NEG_WORDS.has(t)) return { type: 'neg' };
+    if (NE_WORDS.has(t)) return { type: 'ne' };
+    if (COORD.has(t)) return { type: 'coord' };
+    if (gram === 'verb' || tok.cat === 'V' || (!tok.cat && isKnownInfinitive(t))) {
+      const pv = parseVerb(t);
+      if (pv) return { type: 'verb', pv };
+    }
+    return { type: 'word' };
+  }
+
+  /**
+   * Compose la phrase.
+   * @param tokens [{text, cat, gram}]
+   * @param opts {conjugate, elision, gender:'m'|'f'}
+   * @returns {text, display:[string]} — display = texte affiché sous chaque picto de la barre
+   */
+  function compose(tokens, opts = {}) {
+    const o = { conjugate: true, elision: true, gender: 'm', ...opts };
+    const display = tokens.map((t) => t.text);
+    const out = tokens.map((t) => t.text);
+    if (!o.conjugate) return finish(out, display, o);
+
+    const info = tokens.map((t) => classify(t, o));
+    // Temps par défaut de la phrase : premier marqueur trouvé
+    const sentenceTense = (info.find((x) => x.type === 'tense' && x.tense) || {}).tense || 'present';
+
+    let subj = null;          // sujet en cours
+    let finiteDone = false;   // un verbe a déjà été conjugué pour ce sujet
+    let clause = null;        // {verbIndex, negIndexes:[], neIndexes:[]}
+    let tense = null;         // temps explicite le plus récent
+    const clauses = [];
+
+    info.forEach((x, i) => {
+      if (x.type === 'tense' && x.tense) tense = x.tense;
+      if (x.type === 'subj') {
+        subj = x.subj; finiteDone = false;
+        clause = { subj, verbIndex: -1, neg: [], ne: [], tense: null };
+        clauses.push(clause);
+      } else if (x.type === 'cest') {
+        clause = { subj: { p: 2, g: 'm' }, verbIndex: i, cest: true, neg: [], ne: [], tense: tense || sentenceTense };
+        clauses.push(clause);
+        subj = clause.subj; finiteDone = true;
+      } else if (x.type === 'coord') {
+        // « je mange et je bois » ou « je mange et boire » : le verbe suivant est conjugué à nouveau
+        if (subj) finiteDone = false;
+      } else if (x.type === 'verb' && subj && !finiteDone) {
+        finiteDone = true;
+        if (clause.verbIndex >= 0) {
+          clause = { subj, verbIndex: -1, neg: [], ne: [], tense: null };
+          clauses.push(clause);
+        }
+        clause.verbIndex = i;
+        clause.tense = tense || sentenceTense;
+      } else if (x.type === 'neg' && clause) clause.neg.push(i);
+      else if (x.type === 'ne' && clause) clause.ne.push(i);
+    });
+
+    for (const c of clauses) {
+      if (c.verbIndex < 0) continue;
+      const negWord = c.neg.length ? norm(tokens[c.neg[0]].text) : null;
+      let r;
+      if (c.cest) {
+        const forms = { present: ["c'est", "ce n'est"], past: ["c'était", "ce n'était"], future: ['ça va être', 'ça ne va'] };
+        const f = forms[c.tense] || forms.present;
+        r = {
+          plain: f[0],
+          withNeg: negWord ? (c.tense === 'future' ? `ça ne va ${negWord} être` : `${f[1]} ${negWord}`) : f[0],
+        };
+      } else {
+        r = conjugate(info[c.verbIndex].pv, c.subj, c.tense, negWord);
+      }
+      display[c.verbIndex] = o.elision ? elide(r.plain) : r.plain;
+      out[c.verbIndex] = r.withNeg;
+      if (negWord) { c.neg.forEach((k) => { out[k] = ''; }); c.ne.forEach((k) => { out[k] = ''; }); }
+    }
+    return finish(out, display, o);
+  }
+
+  function finish(out, display, o) {
+    let text = out.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    if (o.elision) text = elide(text);
+    return { text, display };
+  }
+
+  const ELIDE = ['je', 'me', 'te', 'se', 'le', 'la', 'ne', 'de', 'que', 'jusque', 'lorsque', 'puisque'];
+  function elide(text) {
+    let t = ' ' + text + ' ';
+    t = t.replace(/ à le (?=[^aeiouyhàâäéèêëîïôöûüœ])/gi, ' au ')
+      .replace(/ à les /gi, ' aux ')
+      .replace(/ de le (?=[^aeiouyhàâäéèêëîïôöûüœ])/gi, ' du ')
+      .replace(/ de les /gi, ' des ')
+      .replace(/ si il(s?) /gi, " s'il$1 ");
+    // (sans « lookbehind », non reconnu par les navigateurs anciens)
+    const re = new RegExp('(\\s)(' + ELIDE.join('|') + ')(?= (\\S+))', 'gi');
+    t = t.replace(re, (m, sp, w, next) => (VOWEL.test(next) && !H_ASPIRE.test(next) ? sp + w.slice(0, -1) + "'\u0001" : m));
+    return t.replace(/'\u0001 /g, "'").trim();
+  }
+
+  const api = { compose, conjugate, parseVerb, paradigm, elide, TENSE_MARKERS };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ParloGrammar = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+{
+/* ---------- stockage (IndexedDB, repli mémoire) ---------- */
+const mem={};let dbp=null;
+function db(){if(dbp)return dbp;dbp=new Promise(res=>{try{const r=indexedDB.open('parlo-v2',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});return dbp}
+async function kget(k){const d=await db();if(!d)return mem[k];return new Promise(r=>{try{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(mem[k])}catch(e){r(mem[k])}})}
+async function kset(k,v){mem[k]=v;const d=await db();if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}}
+
+/* ---------- contenu de base ----------
+   case : [libellé, emoji, mot-clé ARASAAC, type, extra]
+   types : P sujet (extra m/f) · V verbe · A adjectif (extra = féminin) · N nom (extra = texte dans la phrase)
+           M petit mot · T temps · S phrase toute faite (extra = phrase, dite tout de suite) · F dossier (extra = page)  */
+const BASE={
+ accueil:{name:'Accueil',cols:10,fit:true,columns:[
+  [['je','🙋','yo','P'],['tu','👉','tú','P'],['il','👦','él','P'],['elle','👧','ella','P'],['nous','👥','nosotros','P'],['Personnes','👨‍👩‍👧','personas','F','personnes']],
+  [['vous','🧑‍🤝‍🧑','vosotros','P'],['ils','👬','ellos','P'],['maman','👩','madre','P','f'],['papa','👨','padre','P','m'],['on','👥','nosotros','P'],['Questions','❓','pregunta','F','questions']],
+  [['être','🧍','ser','V'],['avoir','✋','tener','V'],['vouloir','🤲','querer','V'],['aller','🚶','ir','V'],['faire','🛠️','hacer','V'],['Actions','🏃','acción','F','actions']],
+  [['aimer','❤️','gustar','V'],['aider','🤝','ayudar','V'],['arrêter','✋','parar','V'],['venir','👋','venir','V'],['regarder','👀','mirar','V'],['manger','🍴','comer','V']],
+  [['jouer','🧸','jugar','V'],['boire','🥤','beber','V'],['dormir','😴','dormir','V'],['mettre','📥','poner','V'],['prendre','✊','coger','V'],['donner','🎁','dar','V']],
+  [['bien','👍','bien','A','bien'],['mal','🤕','dolor','N','mal'],['grand','🦒','grande','A','grande'],['petit','🐭','pequeño','A','petite'],['encore','🔁','más','M'],['Décrire','🎨','colores','F','decrire']],
+  [['pas','🚫','no','M'],['fini','🏁','terminar','M'],['et','➕','y','M'],['avec','🤝','con','M'],['aussi','➕','también','M'],['Petits mots','🔤','palabra','F','petitsmots']],
+  [['maintenant','⏺️','ahora','T'],['hier','⏪','ayer','T'],['demain','⏩','mañana','T'],["aujourd'hui",'📅','hoy','T'],['après','⏭️','después','T'],['dans','📦','dentro','M']],
+  [['Quotidien','🏠','casa','F','quotidien'],['Jeu','🧸','jugar','F','jeu'],['Émotions','😊','emociones','F','emotions'],['Lieux','📍','lugar','F','lieux'],['Corps','🧍','cuerpo','F','corps'],['Calendrier','📅','calendario','F','calendrier']],
+  [['Repas','🍽️','comer','F','repas'],['Toilette','🛁','lavarse','F','toilette'],['Habillage','👕','vestirse','F','habillage'],['Coucher','🛏️','dormir','F','coucher'],['Dehors','🌳','parque','F','lieux'],['Mes photos','📷','foto','F','photos']]]},
+ actions:{name:'Actions',cols:6,cells:[['voir','👀','ver','V'],['écouter','👂','escuchar','V'],['parler','💬','hablar','V'],['dire','🗣️','decir','V'],['chercher','🔎','buscar','V'],['ouvrir','📂','abrir','V'],
+  ['fermer','🚪','cerrar','V'],['laver','🧼','lavar','V'],['s\'asseoir','🪑','sentarse','V'],['se lever','🧍','levantarse','V'],['marcher','🚶','andar','V'],['courir','🏃','correr','V'],
+  ['lire','📖','leer','V'],['dessiner','✏️','dibujar','V'],['chanter','🎵','cantar','V'],['pouvoir','💪','poder','V'],['savoir','🧠','saber','V'],['attendre','⏳','esperar','V']]},
+ decrire:{name:'Décrire',cols:6,cells:[['beau','🌸','bonito','A','belle'],['chaud','♨️','caliente','A','chaude'],['froid','🧊','frío','A','froide'],['gentil','😇','amable','A','gentille'],['méchant','😈','malo','A','méchante'],['drôle','😂','divertido','A','drôle'],
+  ['facile','👌','fácil','A','facile'],['difficile','😓','difícil','A','difficile'],['propre','✨','limpio','A','propre'],['sale','💩','sucio','A','sale'],['beaucoup','➕','mucho','M'],['un peu','🤏','poco','M'],
+  ['rouge','🟥','rojo','A','rouge'],['bleu','🟦','azul','A','bleue'],['vert','🟩','verde','A','verte'],['jaune','🟨','amarillo','A','jaune'],['très','‼️','muy','M'],['trop','⚠️','demasiado','M']]},
+ petitsmots:{name:'Petits mots',cols:6,cells:[["c'est",'☝️','es','M'],['à','➡️','a','M'],['de','↩️','de','M'],['le','🔹','el','M'],['la','🔸','la','M'],['les','🔷','los','M'],['un','1️⃣','uno','M'],['une','1️⃣','una','M'],['des','🔢','unos','M'],
+  ['mon','👆','mío','M'],['ma','👆','mía','M'],['ce','👉','este','M'],['en','📥','en','M'],['pour','🎯','para','M'],['mais','↔️','pero','M'],
+  ['non','🙅','no','M'],['oui','🙆','sí','M'],['merci','🙏','gracias','S','Merci'],['bonjour','👋','hola','S','Bonjour'],['au revoir','👋','adiós','S','Au revoir']]},
+ questions:{name:'Questions',cols:6,cells:[['qui','🧑','quién','M'],['quoi','❓','qué','M'],['où','📍','dónde','M'],['quand','🕒','cuándo','M'],['pourquoi','🤔','por qué','M'],['comment','🔧','cómo','M'],
+  ['est-ce que','❔','pregunta','M'],['combien','🔢','cuánto','M'],["C'est quoi ?",'❓','qué','S',"C'est quoi ?"],['On fait quoi ?','🗓️','hacer','S','On fait quoi ?'],['Je peux ?','🙋','poder','S','Je peux ?'],['Tu viens ?','👋','venir','S','Tu viens ?']]},
+ photos:{name:'Mes photos',cols:4,cells:[]},
+ quotidien:{name:'Quotidien',cols:4,cells:[['Repas','🍽️','comer','F','repas'],['Toilette','🛁','lavarse','F','toilette'],['Habillage','👕','vestirse','F','habillage'],['Coucher','🛏️','dormir','F','coucher']]},
+ repas:{name:'Repas',cols:6,cells:[['manger','🍴','comer','V'],['boire','🥤','beber','V'],['vouloir','🤲','querer','V'],['avoir','✋','tener','V'],['encore','🔁','más','M'],['fini','🏁','terminar','M'],
+  ['Entrée','🥗','ensalada','F','entree'],['Plat','🍝','comida','F','plat'],['Dessert','🍰','postre','F','dessert'],['Boissons','🥤','bebida','F','boissons'],['faim','😋','hambre','N','faim'],['soif','🥵','sed','N','soif'],
+  ['cuillère','🥄','cuchara','N','la cuillère'],['fourchette','🍴','tenedor','N','la fourchette'],['couteau','🔪','cuchillo','N','le couteau'],['assiette','🍽️','plato','N',"l'assiette"],['verre','🥛','vaso','N','le verre'],['serviette','🧻','servilleta','N','une serviette'],
+  ['chaud','♨️','caliente','A','chaude'],['froid','🧊','frío','A','froide'],['bon','😋','rico','A','bonne'],["Je n'aime pas",'🙅','no gustar','S',"Je n'aime pas"],['Aide-moi','🤝','ayudar','S','Aide-moi'],["J'ai fini",'🏁','terminar','S',"J'ai fini"]]},
+ entree:{name:'Entrée',cols:6,cells:[['vouloir','🤲','querer','V'],['manger','🍴','comer','V'],['aimer','❤️','gustar','V'],['pas','🚫','no','M'],['encore','🔁','más','M'],['fini','🏁','terminar','M'],
+  ['salade','🥗','ensalada','N',"de la salade"],['tomate','🍅','tomate','N',"des tomates"],['carottes','🥕','zanahoria','N',"des carottes râpées"],['soupe','🍲','sopa','N',"de la soupe"],['concombre','🥒','pepino','N',"du concombre"],['melon','🍈','melón','N',"du melon"],['œuf','🥚','huevo','N',"un œuf"],['radis','🌱','rábano','N',"des radis"],['pain','🍞','pan','N',"du pain"]]},
+ plat:{name:'Plat',cols:6,cells:[['vouloir','🤲','querer','V'],['manger','🍴','comer','V'],['aimer','❤️','gustar','V'],['pas','🚫','no','M'],['encore','🔁','más','M'],['fini','🏁','terminar','M'],
+  ['pâtes','🍝','pasta','N',"des pâtes"],['riz','🍚','arroz','N',"du riz"],['frites','🍟','patatas fritas','N',"des frites"],['purée','🥔','puré','N',"de la purée"],['viande','🥩','carne','N',"de la viande"],['poulet','🍗','pollo','N',"du poulet"],['poisson','🐟','pescado','N',"du poisson"],['steak haché','🍔','hamburguesa','N',"un steak haché"],['jambon','🥓','jamón','N',"du jambon"],['légumes','🥦','verdura','N',"des légumes"],['haricots verts','🫛','judía verde','N',"des haricots verts"],['pizza','🍕','pizza','N',"de la pizza"]]},
+ dessert:{name:'Dessert',cols:6,cells:[['vouloir','🤲','querer','V'],['manger','🍴','comer','V'],['aimer','❤️','gustar','V'],['pas','🚫','no','M'],['encore','🔁','más','M'],['fini','🏁','terminar','M'],
+  ['yaourt','🥛','yogur','N',"un yaourt"],['fromage','🧀','queso','N',"du fromage"],['fruit','🍎','fruta','N',"un fruit"],['pomme','🍏','manzana','N',"une pomme"],['banane','🍌','plátano','N',"une banane"],['compote','🫙','compota','N',"de la compote"],['gâteau','🍰','pastel','N',"du gâteau"],['glace','🍨','helado','N',"une glace"],['chocolat','🍫','chocolate','N',"du chocolat"],['crème dessert','🍮','natillas','N',"une crème dessert"],['clémentine','🍊','mandarina','N',"une clémentine"],['raisin','🍇','uva','N',"du raisin"]]},
+ boissons:{name:'Boissons',cols:6,cells:[['vouloir','🤲','querer','V'],['boire','🥤','beber','V'],['aimer','❤️','gustar','V'],['pas','🚫','no','M'],['encore','🔁','más','M'],['fini','🏁','terminar','M'],
+  ['eau','💧','agua','N',"de l'eau"],['lait','🥛','leche','N',"du lait"],["jus d'orange",'🧃','zumo','N',"du jus d'orange"],['sirop','🍹','jarabe','N',"du sirop"],['chocolat chaud','☕','chocolate caliente','N',"un chocolat chaud"],['jus de pomme','🧃','zumo de manzana','N',"du jus de pomme"],['verre','🥛','vaso','N',"un verre"],['paille','🥤','pajita','N',"une paille"],['gourde','🍶','cantimplora','N',"ma gourde"]]},
+ toilette:{name:'Toilette',cols:6,cells:[['laver','🧼','lavar','V'],['se laver','🛁','lavarse','V'],['brosser','🪥','cepillar','V'],['vouloir','🤲','querer','V'],['fini','🏁','terminar','M'],['encore','🔁','más','M'],
+  ['bain','🛁','baño','N','le bain'],['douche','🚿','ducha','N','la douche'],['dents','🦷','dientes','N','les dents'],['cheveux','💇','pelo','N','les cheveux'],['savon','🧼','jabón','N','le savon'],['serviette','🧺','toalla','N','la serviette'],
+  ['trop chaud','♨️','caliente','S',"L'eau est trop chaude"],['trop froid','🧊','frío','S',"L'eau est trop froide"]]},
+ habillage:{name:'Habillage',cols:6,cells:[['mettre','👕','poner','V'],['enlever','🧦','quitar','V'],['vouloir','🤲','querer','V'],['aider','🤝','ayudar','V'],['pas','🚫','no','M'],['fini','🏁','terminar','M'],
+  ['t-shirt','👕','camiseta','N','le t-shirt'],['pantalon','👖','pantalón','N','le pantalon'],['pull','🧶','jersey','N','le pull'],['chaussures','👟','zapatos','N','les chaussures'],['manteau','🧥','abrigo','N','le manteau'],['chaussettes','🧦','calcetines','N','les chaussettes'],
+  ['Ça serre','🗜️','apretar','S','Ça serre'],['Je le fais seul','💪','yo','S','Je le fais tout seul']]},
+ coucher:{name:'Coucher',cols:6,cells:[['dormir','😴','dormir','V'],['vouloir','🤲','querer','V'],['être','🧍','ser','V'],['avoir','✋','tener','V'],['pas','🚫','no','M'],['encore','🔁','más','M'],
+  ['fatigué','🥱','cansado','A','fatiguée'],['peur','😨','miedo','N','peur'],['doudou','🧸','peluche','N','mon doudou'],['histoire','📖','cuento','N','une histoire'],['lumière','💡','luz','N','la lumière'],['câlin','🤗','abrazo','N','un câlin']]},
+ jeu:{name:'Jeu',cols:6,cells:[['jouer','🧸','jugar','V'],['vouloir','🤲','querer','V'],['regarder','👀','mirar','V'],['arrêter','✋','parar','V'],['encore','🔁','más','M'],['fini','🏁','terminar','M'],
+  ['À moi','🙋','yo','S','À moi !'],['À toi','👉','tú','S','À toi !'],['Autre jeu','🔀','cambiar','S','Je veux un autre jeu'],['avec','🤝','con','M'],['je','🙋','yo','P'],['tu','👉','tú','P']]},
+ emotions:{name:'Émotions',cols:6,cells:[['je','🙋','yo','P'],['être','🧍','ser','V'],['avoir','✋','tener','V'],['pas','🚫','no','M'],['très','➕','muy','M'],['un peu','🤏','poco','M'],
+  ['content','😊','contento','A','contente'],['triste','😢','triste','A','triste'],['en colère','😠','enfadado','A','en colère'],['fatigué','🥱','cansado','A','fatiguée'],['calme','😌','tranquilo','A','calme'],['énervé','😤','nervioso','A','énervée'],
+  ['peur','😨','miedo','N','peur'],['honte','😳','vergüenza','N','honte'],['malade','🤒','enfermo','A','malade'],['surpris','😮','sorprendido','A','surprise'],['fier','😎','orgulloso','A','fière'],['ennui','🥱','aburrido','S',"Je m'ennuie"]]},
+ personnes:{name:'Personnes',cols:6,cells:[['maman','👩','madre','P','f'],['papa','👨','padre','P','m'],['mon frère','👦','hermano','P','m'],['ma sœur','👧','hermana','P','f'],['mamie','👵','abuela','P','f'],['papi','👴','abuelo','P','m'],
+  ['la maîtresse','👩‍🏫','maestra','P','f'],["l'éducateur",'🧑‍🏫','educador','P','m'],["l'ergo",'🧑‍⚕️','terapeuta','P','m'],['le médecin','🩺','médico','P','m'],['mon copain','🧒','amigo','P','m'],['ma copine','👧','amiga','P','f']]},
+ lieux:{name:'Lieux',cols:6,cells:[['aller','🚶','ir','V'],['vouloir','🤲','querer','V'],['à','➡️','a','M'],['dans','📥','dentro','M'],['pas','🚫','no','M'],['maintenant','⏺️','ahora','T'],
+  ['maison','🏠','casa','N','à la maison'],['école','🏫','escuela','N',"à l'école"],['parc','🌳','parque','N','au parc'],['dehors','🌤️','fuera','N','dehors'],['piscine','🏊','piscina','N','à la piscine'],['chambre','🛏️','dormitorio','N','dans ma chambre'],
+  ['toilettes','🚽','váter','N','aux toilettes'],['voiture','🚗','coche','N','dans la voiture'],['magasin','🛒','tienda','N','au magasin']]},
+ urgence:{name:'Urgence',cols:3,u:true,cells:[['Toilettes','🚽','váter','S',"J'ai besoin d'aller aux toilettes"],["J'ai mal",'🤕','dolor','S',"J'ai mal",'corps'],['Mal installé','🪑','silla de ruedas','S','Je suis mal installé','installation'],
+  ['Aide-moi vite','🆘','ayudar','S','Aide-moi, vite !'],["J'ai chaud",'🥵','calor','S',"J'ai chaud"],["J'ai froid",'🥶','frío','S',"J'ai froid"]]},
+ installation:{name:'Mal installé',cols:4,u:true,cells:[['Je glisse','⬇️','resbalar','S','Je glisse, remonte-moi'],['Ça serre','🗜️','apretar','S','Ça me serre'],['Mal au dos','🧍','espalda','S',"J'ai mal au dos"],['Les pieds','🦶','pie','S','Mes pieds sont mal placés'],
+  ["L'attelle",'🦾','férula','S','Mon attelle me gêne'],['Changer de position','🔄','girar','S','Je veux changer de position'],['Me lever','🧍','levantarse','S','Je veux sortir du fauteuil'],['La tête','🙆','cabeza','S','Ma tête est mal installée']]},
+};
+const CATS=['photos','quotidien','repas','entree','plat','dessert','boissons','toilette','habillage','coucher','jeu','emotions','personnes','lieux','actions','decrire','questions','urgence'];
+const GRAM=window.ParloGrammar;
+for(const k in BASE){const p=BASE[k];if(p.columns){p.cells=[];for(let r=0;r<p.columns[0].length;r++)p.columns.forEach(col=>p.cells.push(col[r]))}}
+
+/* ---------- état ---------- */
+let custom={pages:{},order:{}};
+let settings={zones:true,labels:false,rate:1,genre:'m',sayWord:true,clearAfter:false,conj:true};
+let stack=['accueil'];let parent=false;let msg=[];
+const $=s=>document.querySelector(s);const main=$('#main');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t,ms=1800){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms)}
+
+/* ---------- voix ---------- */
+let voice=null;function pickVoice(){const v=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));voice=v.find(x=>x.localService)||v[0]||null}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+function genre(t){return settings.genre==='f'?t.replace(/\binstallé\b/g,'installée').replace(/tout seul\b/g,'toute seule'):t}
+function speak(text){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';if(voice)u.voice=voice;u.rate=settings.rate;speechSynthesis.speak(u)}catch(e){}}
+
+/* ---------- barre de phrase ---------- */
+/* Une seule case par personne : « je » suivi d'un verbe reste « je », sinon il devient « moi » (tu→toi, il→lui). */
+const STRESS={je:'moi',tu:'toi',il:'lui',elle:'elle',nous:'nous',vous:'vous',ils:'eux',elles:'elles',on:'nous'};
+const SKIP=new Set(['pas','ne','jamais','rien','plus']);
+function resolve(tokens){return tokens.map((t,i)=>{if(t.kind!=='P'||t.gram||!(t.text in STRESS))return t;
+  let j=i+1;while(j<tokens.length&&(tokens[j].kind==='T'||SKIP.has(tokens[j].text)))j++;
+  const nx=tokens[j];if(nx&&nx.kind==='V')return t;if(nx&&nx.kind==='P'&&!nx.gram&&t.text==='je')return t;
+  return Object.assign({},t,{text:STRESS[t.text],gram:'fixed'})})}
+function compose(){const tk=resolve(msg);if(!GRAM||!settings.conj)return{text:tk.map(t=>t.text).join(' '),display:tk.map(t=>t.text)};
+ return GRAM.compose(tk.map(t=>({text:t.text,gram:t.gram})),{conjugate:true,elision:true,gender:settings.genre})}
+function renderMsg(){const m=$('#msg');if(!msg.length){m.innerHTML='<span class="ph">Touche les mots pour faire une phrase, puis touche ici pour la dire.</span>';return}
+ const {display}=compose();m.innerHTML=msg.map((t,i)=>`<span class="tk">${t.img?'<img src="'+t.img+'">':'<span class="em">'+(t.em||'')+'</span>'}<span>${esc(display[i]||t.text)}</span></span>`).join('');m.scrollLeft=m.scrollWidth}
+function addToken(t){msg.push(t);renderMsg()}
+function sayAll(){if(!msg.length)return;const {text}=compose();const m=$('#msg');m.classList.add('speaking');setTimeout(()=>m.classList.remove('speaking'),900);speak(text.charAt(0).toUpperCase()+text.slice(1));if(settings.clearAfter)setTimeout(()=>{msg=[];renderMsg()},1200)}
+function phrase(text,em,img){text=genre(text);msg=[{text,em,img,gram:'fixed'}];renderMsg();speak(text)}
+
+/* ---------- pictos ARASAAC (en ligne, mis en cache ; emoji si indisponible) ---------- */
+const pictoCache={};
+async function picto(kw){if(!kw)return null;if(kw in pictoCache)return pictoCache[kw];
+ const k='p:'+kw;let v=await kget(k);if(v!==undefined&&v!==null){pictoCache[kw]=v;return v}
+ pictoCache[kw]=null;
+ try{const fr=kw.startsWith('fr:');const r=await fetch('https://api.arasaac.org/v1/pictograms/'+(fr?'fr':'es')+'/bestsearch/'+encodeURIComponent(fr?kw.slice(3):kw));if(!r.ok)throw 0;const j=await r.json();const id=j[0]&&j[0]._id;if(!id)throw 0;
+  const b=await (await fetch(`https://static.arasaac.org/pictograms/${id}/${id}_300.png`)).blob();
+  v=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(b)});pictoCache[kw]=v;kset(k,v);return v}catch(e){return null}}
+function hydratePictos(root){root.querySelectorAll('[data-kw]').forEach(async el=>{const kw=el.dataset.kw;if(!kw)return;const v=await picto(kw);if(v){el.innerHTML='<img src="'+v+'" alt="">';el.dataset.src=v}})}
+
+/* ---------- rendu ---------- */
+function label(c){return c[3]==='A'&&settings.genre==='f'?c[4]:c[0]}
+function cellHTML(c,i,extra=''){const img=c.img?'<img src="'+c.img+'" alt="">':'<span class="em">'+(c[1]||'🖼️')+'</span>';
+ return `<div class="cell ${c[3]||''} ${extra}" data-i="${i}">${parent&&(c.bi!==undefined||c.x)?'<span class="ed">✏️</span>':''}<div class="sym" ${c.img?'':'data-kw="'+esc(c[2]||'')+'"'}>${img}</div><div class="lb">${esc(label(c))}</div></div>`}
+function setTitle(name){$('#title').innerHTML=esc(name)}
+function go(id){if(stack[stack.length-1]!==id)stack.push(id);render()}
+function back(){if(stack.length>1)stack.pop();render()}
+function home(){stack=['accueil'];render()}
+function tapCell(c,el){const pic=el.querySelector('.sym img');const img=c.img||(pic&&pic.src)||null;const t=c[3];
+ if(t==='F'){go(c[4]);return}
+ if(t==='S'){phrase(c[4]||c[0],c[1],img);if(c[5])go(c[5]);return}
+ let text=c[0],gram;
+ if(t==='N')text=c[4]||c[0];
+ if(t==='A')text=settings.genre==='f'?c[4]:c[0];
+ if(t==='P'&&c[4])gram=c[4]==='f'?'subj-f':'subj-m';
+ if(t==='Z'){text=c[4];gram='fixed'}
+ addToken({text,em:c[1],img,gram,kind:t});if(settings.sayWord)speak(text)}
+function render(){const id=stack[stack.length-1];main.innerHTML='';$('#pbEditPage').hidden=!(parent&&custom.pages[id]);
+ if(id==='corps')return renderBody();if(id==='calendrier')return renderCal();if(id==='edt')return renderEdt();
+ if(custom.pages[id])return renderCustom(custom.pages[id]);
+ const p=BASE[id];setTitle(id==='accueil'?'':p.name);
+ const items=p.cells.map((c,i)=>Object.assign(ovCell(id,i,c),{bi:i})).filter(c=>c[3]!=='SLOT'||p.fit);
+ (custom.order[id]||[]).forEach(pid=>{const cp=custom.pages[pid];if(cp)items.push(Object.assign([cp.name,'🖼️','','F',pid],{img:cp.cover}))});
+ ((custom.extra||{})[id]||[]).forEach(x=>items.push(Object.assign([x.label,x.em||'⭐',x.img?'':(x.kw||'fr:'+x.label),x.type,x.text],{img:x.img,x})));
+ const keyOf=c=>c.x?'x'+c.x.id:(c.bi!==undefined?'b'+c.bi:(c[3]==='F'&&custom.pages[c[4]]?'p'+c[4]:null));
+ const ord=(custom.pos||{})[id];if(ord){const rank=k=>{const r=ord.indexOf(k);return r<0?1e6:r};items.forEach((c,n)=>c._n=n);items.sort((a,b)=>(rank(keyOf(a))-rank(keyOf(b)))||(a._n-b._n))}
+ if(parent&&!p.fit)items.push(['Ajouter une case','➕','','ADD']);
+ const g=document.createElement('div');g.className='grid'+(p.fit?' fit':'');g.style.setProperty('--cols',p.cols);
+ if(p.fit)g.style.gridTemplateRows=`repeat(${Math.ceil(items.length/p.cols)},minmax(0,1fr))`;
+ g.innerHTML=items.map((c,i)=>c[3]==='SLOT'?`<div class="cell slot" data-i="${i}">${parent?'＋':''}</div>`:cellHTML(c,i,c[3]==='ADD'?'add':(p.u?'u':''))).join('');
+ if(p.cells.length===0&&!((custom.extra||{})[id]||[]).length&&!parent)g.insertAdjacentHTML('beforeend','<div class="empty">Ce dossier est vide. En mode parent : <b>Ajouter une case</b>.</div>');
+ else if((id==='jeu'||id==='photos')&&!(custom.order[id]||[]).length)g.insertAdjacentHTML('beforeend','<div class="empty">Ajoutez les jeux de l\'enfant en photo : roue crantée (3 appuis) → Mode parent → <b>Nouvelle page photo</b>.</div>');
+ g.onclick=e=>{if(dragJustEnded)return;const el=e.target.closest('.cell');if(!el)return;flash(el);const c=items[el.dataset.i];if(c[3]==='ADD')return cellEditor(id);const ed=parent&&(e.target.closest('.ed')||c[3]==='SLOT');if(ed&&c.x)return editExtra(id,c.x);if(ed&&c.bi!==undefined)return editBase(id,c.bi,p.cells[c.bi]);if(c[3]==='SLOT')return;tapCell(c,el)};
+ if(parent)enableDrag(g,id,items,keyOf);
+ main.appendChild(g);hydratePictos(g)}
+function flash(el){el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),300)}
+
+/* ---------- glisser-déposer (mode parent) : les deux cases échangent leur place ---------- */
+let dragJustEnded=false;
+function enableDrag(g,id,items,keyOf){let d=null;
+ g.addEventListener('pointerdown',e=>{const el=e.target.closest('.cell');if(!el||e.target.closest('.ed')||el.classList.contains('add'))return;d={el,i:+el.dataset.i,x:e.clientX,y:e.clientY,on:false,pid:e.pointerId}});
+ g.addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+  if(!d.on&&Math.hypot(dx,dy)>12){d.on=true;g.setPointerCapture(d.pid);const r=d.el.getBoundingClientRect();d.gh=d.el.cloneNode(true);Object.assign(d.gh.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',opacity:.85,zIndex:80,pointerEvents:'none',boxShadow:'0 10px 24px rgba(0,0,0,.35)',transform:'scale(1.06)'});d.r=r;document.body.appendChild(d.gh);d.el.style.opacity=.3}
+  if(d.on){d.gh.style.left=d.r.left+dx+'px';d.gh.style.top=d.r.top+dy+'px';g.querySelectorAll('.cell.over').forEach(c=>c.classList.remove('over'));const t=document.elementFromPoint(e.clientX,e.clientY);const tc=t&&t.closest('.cell');if(tc&&g.contains(tc)&&tc!==d.el&&!tc.classList.contains('add'))tc.classList.add('over')}});
+ const end=e=>{if(!d)return;const was=d;d=null;if(!was.on)return;dragJustEnded=true;setTimeout(()=>dragJustEnded=false,50);was.gh.remove();was.el.style.opacity='';
+  const t=document.elementFromPoint(e.clientX,e.clientY);const tc=t&&t.closest('.cell');if(!tc||!g.contains(tc)||tc===was.el||tc.classList.contains('add'))return render();
+  const list=items.filter(c=>c[3]!=='ADD');const ka=keyOf(list[was.i]),kb=keyOf(list[+tc.dataset.i]);if(!ka||!kb)return render();
+  let ord=list.map(keyOf).filter(Boolean);const a=ord.indexOf(ka),b=ord.indexOf(kb);ord[a]=kb;ord[b]=ka;custom.pos=custom.pos||{};custom.pos[id]=ord;kset('custom',custom);render()};
+ g.addEventListener('pointerup',end);g.addEventListener('pointercancel',e=>{if(d&&d.gh)d.gh.remove();d=null;render()})}
+
+/* ---------- édition des cases (mode parent) : ajouter, modifier, supprimer ---------- */
+const TYPES=[['N','Mot',"S'ajoute à la phrase en cours."],['V','Verbe','Se conjugue (ex. : nager).'],['S','Phrase entière','Dite tout de suite.'],['F','📁 Dossier','Ouvre une page à remplir.']];
+function editor({title,init={},onSave,onDelete}){const o=document.createElement('div');o.className='ov';let img=init.img||null,type=init.type||'N';
+ o.innerHTML=`<div class="pane"><h2>${esc(title)}</h2>
+ <h3>Nom affiché sur la case</h3><input type="text" id="cN" value="${esc(init.label||'')}" placeholder="Ex. : mon pull bleu">
+ <h3>Type de case</h3><div class="row">${TYPES.map(t=>`<button class="choice ${type===t[0]?'on':''}" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join('')}</div>
+ <h3>Ce que la tablette dit</h3><input type="text" id="cT" value="${esc(init.type==='F'?'':(init.text||''))}" placeholder="Laisser vide = le nom affiché">
+ <h3>Image</h3><div class="row"><button class="btn" id="cP">📷 Photo</button><button class="btn" id="cR" ${img?'':'hidden'}>Retirer la photo</button><span class="note">Sans photo : picto ARASAAC (cherché en ligne pour un nouveau nom).</span></div><div id="cI">${img?'<img class="thumb" src="'+img+'">':''}</div>
+ <div class="row" style="justify-content:space-between"><span>${onDelete?'<button class="btn dang" id="cD">🗑️ Supprimer la case</button>':''}</span><span><button class="btn" id="cX">Annuler</button> <button class="btn pri" id="cOk">✔ Enregistrer</button></span></div></div>`;document.body.appendChild(o);
+ o.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{type=b.dataset.t;o.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b))});
+ o.querySelector('#cX').onclick=()=>o.remove();
+ o.querySelector('#cR').onclick=()=>{img=null;o.querySelector('#cI').innerHTML='';o.querySelector('#cR').hidden=true};
+ o.querySelector('#cP').onclick=()=>{const f=$('#fileIn');f.value='';f.onchange=async()=>{if(!f.files[0])return;img=await crop(await compress(f.files[0]),{x:0,y:0,w:1,h:1});o.querySelector('#cI').innerHTML='<img class="thumb" src="'+img+'">';o.querySelector('#cR').hidden=false};f.click()};
+ if(onDelete)o.querySelector('#cD').onclick=e=>{if(!e.target.dataset.ok){e.target.dataset.ok=1;e.target.textContent='Confirmer la suppression';return}o.remove();onDelete()};
+ o.querySelector('#cOk').onclick=()=>{const n=o.querySelector('#cN').value.trim();if(!n)return toast('Donnez un nom');let text=o.querySelector('#cT').value.trim()||n;
+  if(type==='F'){if(init.type==='F'&&init.text)text=init.text;else{const np='u'+Date.now();custom.userPages=custom.userPages||{};custom.userPages[np]={name:n};BASE[np]={name:n,cols:6,cells:[]};text=np}
+   if(custom.userPages&&custom.userPages[text]){custom.userPages[text].name=n;BASE[text].name=n}}
+  const kw=(n===init.label&&!img&&init.kw)?init.kw:(img?'':'fr:'+n);
+  o.remove();onSave({label:n,type,text,img,kw,em:init.em||'⭐',gram:type===init.type?init.extra:undefined});kset('custom',custom);
+  if(type==='F'&&init.type!=='F'){go(text);toast('Dossier créé : ajoutez-y des cases')}else render()}}
+function cellEditor(pid){editor({title:'Ajouter une case – '+BASE[pid].name,onSave:d=>{custom.extra=custom.extra||{};(custom.extra[pid]=custom.extra[pid]||[]).push(Object.assign({id:'x'+Date.now()},d))}})}
+function editExtra(pid,x){editor({title:'Modifier la case',init:x,onSave:d=>Object.assign(x,d),onDelete:()=>{custom.extra[pid]=custom.extra[pid].filter(y=>y!==x);kset('custom',custom);render()}})}
+function editBase(pid,i,c){const cur=((custom.ov||{})[pid]||{})[i];const init=cur&&!cur.hidden?cur:{label:c[0],type:c[3],text:c[3]==='F'?c[4]:(c[4]&&c[3]!=='P'?c[4]:c[0]),kw:c[2],em:c[1],extra:c[3]==='P'||c[3]==='A'?c[4]:undefined};
+ const set=v=>{custom.ov=custom.ov||{};(custom.ov[pid]=custom.ov[pid]||{})[i]=v};
+ editor({title:cur&&cur.hidden?'Remplir la case vide':'Modifier la case',init:cur&&cur.hidden?{}:init,onSave:d=>set(d),onDelete:cur&&cur.hidden?null:()=>{set({hidden:true});kset('custom',custom);render()}})}
+function ovCell(pid,i,c){const v=((custom.ov||{})[pid]||{})[i];if(!v)return c;if(v.hidden)return Object.assign(['','','','SLOT'],{bi:i});
+ const t=v.type;const ex=(t==='P'||t==='A')?(v.gram!==undefined?v.gram:(t==='A'?v.text:undefined)):v.text;return Object.assign([v.label,v.em||'⭐',v.img?'':(v.kw||''),t,ex],{img:v.img,bi:i})}
+
+/* ---------- calendrier & emploi du temps ---------- */
+const DAYS=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+const SLOTS=['Matin','Matin','Midi','Après-midi','Après-midi'];const SLOTSAY=['le matin','le matin','à midi',"l'après-midi","l'après-midi"];
+const DEF_ACT=[['école','🏫','escuela',"à l'école"],['piscine','🏊','piscina','à la piscine'],['ergo','🧩','terapeuta',"chez l'ergo"],['orthophonie','🗣️','logopeda',"chez l'orthophoniste"],['kiné','🤸','fisioterapia','chez le kiné'],['maison','🏠','casa','à la maison'],
+ ['parc','🌳','parque','au parc'],['repas','🍽️','comer','manger'],['sieste','😴','siesta','la sieste'],['famille','👨‍👩‍👧','familia','en famille'],['sport','⚽','deporte','le sport'],['éducateur','🧑‍🏫','educador',"avec l'éducateur"]];
+function acts(){if(!custom.acts)custom.acts=DEF_ACT.map((a,i)=>({id:'a'+i,label:a[0],em:a[1],kw:a[2],text:a[3]}));return custom.acts}
+function actCell(a){return Object.assign([a.label,a.em||'🖼️',a.kw||'','N',a.text||a.label],{img:a.img})}
+function todayIdx(){return (new Date().getDay()+6)%7}
+function renderCal(){setTitle('Calendrier');const t=todayIdx();
+ const items=[...DAYS.map(d=>[d,'📆','',"N",d]),['hier','⏪','ayer','T'],["aujourd'hui",'📅','hoy','T'],['demain','⏩','mañana','T'],['matin','🌅','mañana','N','le matin'],['midi','🕛','mediodía','N','à midi'],['après-midi','🌇','tarde','N',"l'après-midi"],['soir','🌙','noche','N','le soir'],
+  ['Emploi du temps','🗓️','horario','F','edt'],...acts().map(actCell)];
+ if(parent)items.push(['Ajouter une activité','➕','','ADD']);
+ const g=document.createElement('div');g.className='grid';g.style.setProperty('--cols',7);
+ g.innerHTML='<div class="sec">Jours et moments</div>'+items.slice(0,14).map((c,i)=>cellHTML(c,i,i===t?'F':'')).join('')+'<div class="sec">Activités de l\'enfant</div>'+items.slice(14).map((c,i)=>cellHTML(c,i+14,c[3]==='ADD'?'add':'')).join('');
+ g.onclick=e=>{const el=e.target.closest('.cell');if(!el)return;flash(el);const i=+el.dataset.i,c=items[i];
+  if(c[3]==='ADD')return actEditor();
+  if(parent&&i>=15)return actDelete(acts()[i-15]);
+  tapCell(c,el)};
+ main.appendChild(g);hydratePictos(g)}
+function renderEdt(){setTitle('Emploi du temps');const t=todayIdx();if(!custom.edt)custom.edt={};const A=acts();
+ let h='<div class="edt"><div></div>'+DAYS.map((d,i)=>`<div class="hd ${i===t?'today':''}">${d}</div>`).join('');
+ SLOTS.forEach((m,r)=>{h+=`<div class="mo">${m}</div>`;DAYS.forEach((d,c)=>{const id=(custom.edt[d]||[])[r];const a=A.find(x=>x.id===id);
+  h+=`<div class="sl ${c===t?'today':''} ${r===2?'midi':''} ${a?'':'vide'}" data-d="${c}" data-r="${r}">${a?(a.img?'<img src="'+a.img+'">':'<span class="sym em" data-kw="'+esc(a.kw||'')+'">'+a.em+'</span>')+esc(a.label):(parent?'＋':'—')}</div>`})});
+ main.innerHTML=h+'</div>';
+ main.querySelector('.edt').onclick=e=>{const s=e.target.closest('.sl');if(!s)return;const d=DAYS[s.dataset.d],r=+s.dataset.r;
+  if(parent)return slotPicker(d,r);
+  const a=A.find(x=>x.id===(custom.edt[d]||[])[r]);const pic=s.querySelector('img');
+  phrase(d.charAt(0).toUpperCase()+d.slice(1)+' '+SLOTSAY[r]+(a?', '+(a.text||a.label):", il n'y a rien"),a&&a.em,pic&&pic.src)};
+ main.querySelectorAll('.sl .em[data-kw]').forEach(async el=>{const v=await picto(el.dataset.kw);if(v)el.outerHTML='<img src="'+v+'">'})}
+function slotPicker(d,r){const o=document.createElement('div');o.className='ov';const A=acts();
+ o.innerHTML=`<div class="pane"><h2>${d} – ${SLOTS[r].toLowerCase()}</h2><p>Choisissez l'activité de ce moment.</p><div class="pick">${A.map((a,i)=>cellHTML(actCell(a),i)).join('')}<div class="cell add" data-i="-1"><div class="sym"><span class="em">∅</span></div><div class="lb">Rien</div></div></div>
+ <div class="row"><label class="tg"><input type="checkbox" id="allW"> Mettre la même chose tous les jours de la semaine (lundi → vendredi)</label></div>
+ <div class="row" style="justify-content:flex-end"><button class="btn" id="pc">Annuler</button></div></div>`;document.body.appendChild(o);hydratePictos(o);
+ o.querySelector('#pc').onclick=()=>o.remove();
+ o.querySelector('.pick').onclick=e=>{const el=e.target.closest('.cell');if(!el)return;const i=+el.dataset.i;const id=i<0?null:A[i].id;
+  const days=o.querySelector('#allW').checked?DAYS.slice(0,5):[d];days.forEach(x=>{custom.edt[x]=custom.edt[x]||[null,null,null,null,null];custom.edt[x][r]=id});
+  kset('custom',custom);o.remove();render()}}
+function actEditor(){const o=document.createElement('div');o.className='ov';let img=null;
+ o.innerHTML=`<div class="pane"><h2>Nouvelle activité</h2><p>Une activité qui compte pour l'enfant (son club, un lieu, une personne qu'il voit…).</p>
+ <h3>Nom affiché</h3><input type="text" id="aN" placeholder="Ex. : équitation">
+ <h3>Ce que la tablette dit dans une phrase</h3><input type="text" id="aT" placeholder="Ex. : à l'équitation">
+ <h3>Image</h3><div class="row"><button class="btn" id="aP">📷 Photo</button><span class="note">Sans photo, le picto ARASAAC correspondant au nom est cherché (en ligne).</span></div><div id="aI"></div>
+ <div class="row" style="justify-content:space-between"><button class="btn" id="aX">Annuler</button><button class="btn pri" id="aOk">✔ Ajouter</button></div></div>`;document.body.appendChild(o);
+ o.querySelector('#aX').onclick=()=>o.remove();
+ o.querySelector('#aP').onclick=()=>{const f=$('#fileIn');f.value='';f.onchange=async()=>{if(!f.files[0])return;const full=await compress(f.files[0]);img=await crop(full,{x:0,y:0,w:1,h:1});o.querySelector('#aI').innerHTML='<img class="thumb" src="'+img+'">'};f.click()};
+ o.querySelector('#aOk').onclick=()=>{const n=o.querySelector('#aN').value.trim();if(!n)return toast('Donnez un nom');acts().push({id:'a'+Date.now(),label:n,em:'⭐',kw:img?'':n,text:o.querySelector('#aT').value.trim()||n,img});kset('custom',custom);o.remove();render()}}
+function actDelete(a){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="pane"><h2>Supprimer « ${esc(a.label)} » ?</h2><p>Elle sera aussi retirée de l'emploi du temps.</p><div class="row" style="justify-content:space-between"><button class="btn" id="dX">Annuler</button><button class="btn dang" id="dOk">Supprimer</button></div></div>`;document.body.appendChild(o);
+ o.querySelector('#dX').onclick=()=>o.remove();o.querySelector('#dOk').onclick=()=>{custom.acts=acts().filter(x=>x!==a);for(const d in (custom.edt||{}))custom.edt[d]=custom.edt[d].map(x=>x===a.id?null:x);kset('custom',custom);o.remove();render()}}
+
+/* silhouette : zones du corps (dit tout de suite « J'ai mal à… ») */
+const BODY=[['tête','à la tête','M150 20a42 46 0 1 0 .1 0z'],['dents','aux dents','M132 88h36v14h-36z'],['gorge','à la gorge','M135 112h30v22h-30z'],
+ ['ventre','au ventre','M110 200h80v80h-80z'],['poitrine','à la poitrine','M105 134h90v66h-90z'],['bras','au bras','M60 140l40-6 6 120-34 4z'],['bras','au bras','M240 140l-40-6-6 120 34 4z'],
+ ['main','à la main','M58 262h36v40h-36z'],['main','à la main','M206 262h36v40h-36z'],['fesses','aux fesses','M108 280h84v40h-84z'],
+ ['jambe','à la jambe','M110 320h36v150h-36z'],['jambe','à la jambe','M154 320h36v150h-36z'],['pied','au pied','M98 470h50v26h-50z'],['pied','au pied','M152 470h50v26h-50z']];
+const SIDE=[['Le dos','🧍','espalda','S',"J'ai mal au dos"],['Les oreilles','👂','oreja','S',"J'ai mal aux oreilles"],['Partout','😣','dolor','S',"J'ai mal partout"],['Un peu','🤏','poco','S','Ça fait un peu mal'],['Très mal','😭','llorar','S','Ça fait très mal']];
+function renderBody(){setTitle('Où as-tu mal ?');
+ main.innerHTML=`<div class="bodyWrap"><svg viewBox="0 0 300 510" aria-label="silhouette">${BODY.map((b,i)=>`<path class="bp" data-i="${i}" d="${b[2]}"><title>${b[0]}</title></path>`).join('')}</svg>
+ <div class="side">${SIDE.map((c,i)=>cellHTML(c,i,'u')).join('')}</div></div>`;
+ main.querySelector('svg').onclick=e=>{const p=e.target.closest('.bp');if(!p)return;const b=BODY[p.dataset.i];p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),600);phrase("J'ai mal "+b[1],'🤕')};
+ main.querySelector('.side').onclick=e=>{const el=e.target.closest('.cell');if(!el)return;flash(el);tapCell(SIDE[el.dataset.i],el)};
+ hydratePictos(main)}
+
+/* pages photo personnalisées : chaque zone ajoute son mot à la phrase */
+function zoneTap(z){addToken({text:z.label,img:z.crop,gram:'fixed'});if(settings.sayWord)speak(z.label)}
+function renderCustom(p){setTitle(p.name);
+ if(p.kind==='scene'){main.innerHTML=`<div class="sceneWrap"><div class="scene ${settings.zones?'showZones':''} ${settings.labels?'showLabels':''}"><img src="${p.photo}" alt="">${p.zones.map((z,i)=>`<div class="zone" data-i="${i}" style="left:${z.x*100}%;top:${z.y*100}%;width:${z.w*100}%;height:${z.h*100}%"><span class="lab">${esc(z.label)}</span></div>`).join('')}</div></div>`;
+  main.querySelector('.scene').onclick=e=>{const z=e.target.closest('.zone');if(!z)return;z.classList.add('hit');setTimeout(()=>z.classList.remove('hit'),600);zoneTap(p.zones[z.dataset.i])}}
+ else{const g=document.createElement('div');g.className='grid';g.style.setProperty('--cols',Math.min(4,Math.max(2,p.zones.length)));
+  g.innerHTML=p.zones.map((z,i)=>cellHTML(Object.assign([z.label,'','','N'],{img:z.crop}),i)).join('');
+  g.onclick=e=>{const el=e.target.closest('.cell');if(!el)return;flash(el);zoneTap(p.zones[el.dataset.i])};main.appendChild(g)}}
+
+/* ---------- roue : 3 appuis ---------- */
+let taps=0,tapT;$('#gear').onclick=()=>{taps++;$('#gear .dots').textContent='•'.repeat(taps);clearTimeout(tapT);tapT=setTimeout(()=>{taps=0;$('#gear .dots').textContent=''},1200);if(taps>=3){taps=0;$('#gear .dots').textContent='';openSettings()}};
+function setParent(v){parent=v;$('#parentBar').hidden=!v;document.body.classList.toggle('parentMode',v);render()}
+function openSettings(){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="pane"><h2>Paramètres</h2>
+ <p class="note">Prototype de structure — à tester pour repérer les oublis.</p>
+ <div class="row"><button class="btn pri" id="sParent">${parent?'🔒 Quitter le mode parent':'✏️ Mode parent / pro (créer des pages)'}</button></div>
+ <h3>Affichage</h3>
+ <label class="tg"><input type="checkbox" id="sZ" ${settings.zones?'checked':''}> Montrer le contour des zones sur les photos</label>
+ <label class="tg"><input type="checkbox" id="sL" ${settings.labels?'checked':''}> Écrire le mot au-dessus des zones</label>
+  <h3>Phrase</h3>
+ <label class="tg"><input type="checkbox" id="sW" ${settings.sayWord?'checked':''}> Dire chaque mot quand on le touche</label>
+ <label class="tg"><input type="checkbox" id="sC" ${settings.conj?'checked':''}> Conjuguer automatiquement (je + vouloir → je veux)</label>
+ <label class="tg"><input type="checkbox" id="sA" ${settings.clearAfter?'checked':''}> Vider la phrase après l'avoir dite</label>
+ <h3>Voix</h3><div class="row"><span>Vitesse</span><select id="sR"><option value=".8">Lente</option><option value="1">Normale</option><option value="1.2">Rapide</option></select>
+ <span>L'enfant est</span><select id="sG"><option value="m">un garçon</option><option value="f">une fille</option></select></div>
+ <h3>Données</h3><p class="note">Pages, photos, cases modifiées, activités et emploi du temps sont enregistrés sur cette tablette. Faites une sauvegarde régulièrement.</p>
+ <div class="row"><button class="btn pri" id="sSave">💾 Sauvegarder dans un fichier</button><button class="btn" id="sLoad">📂 Restaurer une sauvegarde</button></div>
+ <div class="row"><button class="btn dang" id="sReset">Tout effacer (retour à l'origine)</button></div>
+ <p class="note" id="sVer"></p>
+ <div class="row" style="justify-content:flex-end"><button class="btn" id="sClose">Fermer</button></div></div>`;
+ document.body.appendChild(o);o.querySelector('#sR').value=String(settings.rate);o.querySelector('#sG').value=settings.genre;
+ const save=()=>{settings.zones=o.querySelector('#sZ').checked;settings.labels=o.querySelector('#sL').checked;settings.rate=+o.querySelector('#sR').value;settings.sayWord=o.querySelector('#sW').checked;settings.conj=o.querySelector('#sC').checked;settings.clearAfter=o.querySelector('#sA').checked;settings.genre=o.querySelector('#sG').value;kset('settings',settings)};
+ o.querySelector('#sClose').onclick=()=>{save();o.remove();render()};
+ o.querySelector('#sParent').onclick=()=>{save();o.remove();setParent(!parent)};
+ o.querySelector('#sSave').onclick=()=>{save();backup()};o.querySelector('#sLoad').onclick=()=>{o.remove();restore()};
+ o.querySelector('#sVer').textContent='Parlo v2 – '+APPVER;
+ o.querySelector('#sReset').onclick=e=>{if(e.target.dataset.ok){for(const k in BASE)if(k.startsWith('u'))delete BASE[k];custom={pages:{},order:{}};kset('custom',custom);toast('Pages effacées');o.remove();home()}else{e.target.dataset.ok=1;e.target.textContent='Appuyer encore pour confirmer'}}}
+
+/* ---------- sauvegarde / restauration ---------- */
+const APPVER='2026-12-02';
+function backup(){try{const data=JSON.stringify({app:'parlo-v2',version:APPVER,date:new Date().toISOString(),settings,custom});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+ a.download='parlo-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+ toast('Sauvegarde enregistrée dans les Téléchargements',2600)}catch(e){toast('Sauvegarde impossible ici')}}
+function restore(){const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{const file=f.files[0];if(!file)return;
+ try{const d=JSON.parse(await file.text());if(d.app!=='parlo-v2'||!d.custom)throw 0;
+  for(const k in BASE)if(k.startsWith('u'))delete BASE[k];custom=d.custom;Object.assign(settings,d.settings||{});
+  for(const k in (custom.userPages||{}))BASE[k]={name:custom.userPages[k].name,cols:6,cells:[]};
+  await kset('custom',custom);await kset('settings',settings);home();toast('Sauvegarde du '+(d.date||'').slice(0,10)+' restaurée',2600)}catch(e){toast("Ce fichier n'est pas une sauvegarde Parlo",2600)}};f.click()}
+
+/* ---------- assistant : nouvelle page photo ---------- */
+function loadImg(src){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src})}
+async function compress(file){const url=URL.createObjectURL(file);const im=await loadImg(url);const m=1280,s=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);return c.toDataURL('image/jpeg',.82)}
+async function crop(src,z){const im=await loadImg(src);const sx=z.x*im.width,sy=z.y*im.height,sw=z.w*im.width,sh=z.h*im.height;const s=Math.min(1,400/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*s));c.height=Math.max(1,Math.round(sh*s));c.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
+function wizard(){const st={step:1,kind:null,hub:CATS.includes(stack[stack.length-1])?stack[stack.length-1]:'photos',photo:null,zones:[],name:''};
+ const o=document.createElement('div');o.className='ov';document.body.appendChild(o);
+ const close=()=>o.remove();
+ function draw(){const S=st.step;let h=`<div class="pane"><div class="steps">${[1,2,3,4].map(n=>`<span class="${n<=S?'on':''}"></span>`).join('')}</div>`;
+  if(S===1){h+=`<h2>1. Quel type de page ?</h2><div class="row">
+   <button class="choice ${st.kind==='scene'?'on':''}" data-k="scene"><b>🖼️ Scène photo</b>La photo reste entière. On touche directement les objets sur la photo (la chambre, le tapis de jeu…).</button>
+   <button class="choice ${st.kind==='cases'?'on':''}" data-k="cases"><b>🔲 Cases découpées</b>On découpe des morceaux de la photo, chacun devient une grande case (4 jouets sur l'étagère…).</button></div>
+   <h3>Où ranger cette page ?</h3><div class="row" style="max-height:30vh;overflow:auto">${CATS.concat(Object.keys(custom.userPages||{})).map(k=>`<button class="choice ${st.hub===k?'on':''}" data-h="${k}" style="min-width:140px;flex:0 1 auto;padding:10px"><b>${BASE[k].name}</b></button>`).join('')}</div>
+   <div class="row" style="justify-content:space-between"><button class="btn" data-a="x">Annuler</button><button class="btn pri" data-a="n" ${st.kind?'':'disabled'}>Suivant</button></div>`}
+  if(S===2){h+=`<h2>2. Choisir la photo</h2><p>Prenez une photo ou choisissez-en une dans la galerie de la tablette.</p>
+   ${st.photo?`<img src="${st.photo}" style="max-width:100%;max-height:45vh;border-radius:12px">`:''}
+   <div class="row"><button class="btn pri" data-a="ph">📷 ${st.photo?'Changer de photo':'Prendre / choisir une photo'}</button></div>
+   <div class="row" style="justify-content:space-between"><button class="btn" data-a="p">Retour</button><button class="btn pri" data-a="n" ${st.photo?'':'disabled'}>Suivant</button></div>`}
+  if(S===3){h+=`<h2>3. Entourer les ${st.kind==='scene'?'zones à toucher':'morceaux à découper'}</h2><p>Faites glisser le doigt pour tracer un cadre autour de chaque objet. Écrivez ensuite ce que la tablette doit dire.</p>
+   <div style="text-align:center"><div class="drawBox" id="dbx"><img src="${st.photo}" draggable="false">${st.zones.map((z,i)=>`<div class="r" style="left:${z.x*100}%;top:${z.y*100}%;width:${z.w*100}%;height:${z.h*100}%"><i>${i+1}</i></div>`).join('')}</div></div>
+   ${st.zones.map((z,i)=>`<div class="zl"><span class="n">${i+1}</span><input type="text" data-z="${i}" value="${esc(z.label)}" placeholder="Ce que la tablette dit (ex. : la toupie)"><button class="btn dang" data-del="${i}">✕</button></div>`).join('')||'<p class="note">Aucun cadre pour l\'instant.</p>'}
+   <div class="row" style="justify-content:space-between"><button class="btn" data-a="p">Retour</button><button class="btn pri" data-a="n" ${st.zones.length?'':'disabled'}>Suivant</button></div>`}
+  if(S===4){h+=`<h2>4. Nom de la page</h2><input type="text" id="wN" value="${esc(st.name)}" placeholder="Ex. : Mes jeux, Ma chambre, Le goûter">
+   <p class="note">Elle apparaîtra dans « ${BASE[st.hub].name} » avec la photo comme image.</p>
+   <div class="row" style="justify-content:space-between"><button class="btn" data-a="p">Retour</button><button class="btn pri" data-a="ok">✔ Enregistrer</button></div>`}
+  o.innerHTML=h+'</div>';
+  o.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{st.kind=b.dataset.k;draw()});
+  o.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{st.hub=b.dataset.h;draw()});
+  o.querySelectorAll('[data-z]').forEach(i=>i.oninput=()=>st.zones[i.dataset.z].label=i.value);
+  o.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{st.zones.splice(b.dataset.del,1);draw()});
+  o.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a));
+  if(S===3)bindDraw();}
+ function bindDraw(){const box=o.querySelector('#dbx');let s=null,r=null;
+  box.onpointerdown=e=>{const b=box.getBoundingClientRect();s={x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height};r=document.createElement('div');r.className='r';box.appendChild(r);box.setPointerCapture(e.pointerId)};
+  box.onpointermove=e=>{if(!s)return;const b=box.getBoundingClientRect();const x=Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)),y=Math.min(1,Math.max(0,(e.clientY-b.top)/b.height));
+   r._z={x:Math.min(s.x,x),y:Math.min(s.y,y),w:Math.abs(x-s.x),h:Math.abs(y-s.y)};Object.assign(r.style,{left:r._z.x*100+'%',top:r._z.y*100+'%',width:r._z.w*100+'%',height:r._z.h*100+'%'})};
+  box.onpointerup=()=>{if(r&&r._z&&r._z.w>.03&&r._z.h>.03){st.zones.push(Object.assign(r._z,{label:''}));draw();const ins=o.querySelectorAll('[data-z]');ins[ins.length-1].focus()}else if(r)r.remove();s=null;r=null}}
+ async function act(a){if(a==='x')return close();if(a==='p'){st.step--;return draw()}
+  if(a==='ph'){const f=$('#fileIn');f.value='';f.onchange=async()=>{if(!f.files[0])return;st.photo=await compress(f.files[0]);st.zones=[];draw()};f.click();return}
+  if(a==='n'){if(st.step===3&&st.zones.some(z=>!z.label.trim()))return toast('Écrivez un mot pour chaque cadre');st.step++;return draw()}
+  if(a==='ok'){st.name=o.querySelector('#wN').value.trim()||'Ma page photo';
+   for(const z of st.zones)z.crop=await crop(st.photo,z);
+   const id='c'+Date.now();custom.pages[id]={id,name:st.name,kind:st.kind,hub:st.hub,photo:st.kind==='scene'?st.photo:null,cover:await crop(st.photo,{x:0,y:0,w:1,h:1}),zones:st.zones};
+   (custom.order[st.hub]=custom.order[st.hub]||[]).push(id);await kset('custom',custom);close();toast('Page enregistrée');stack=['accueil',st.hub,id];render()}}
+ draw()}
+
+/* ---------- boutons fixes ---------- */
+$('#homeBtn').onclick=home;$('#backBtn').onclick=back;$('#urgBtn').onclick=()=>{stack=['accueil','urgence'];render();phrase("J'ai besoin d'aide",'🚨')};
+$('#msg').onclick=sayAll;$('#delBtn').onclick=()=>{msg.pop();renderMsg()};$('#clrBtn').onclick=()=>{msg=[];renderMsg()};
+$('#pbNew').onclick=wizard;$('#pbExit').onclick=()=>setParent(false);
+$('#pbEditPage').onclick=e=>{const id=stack[stack.length-1];if(!e.target.dataset.ok){e.target.dataset.ok=1;e.target.textContent='Confirmer la suppression';setTimeout(()=>{delete e.target.dataset.ok;e.target.textContent='🗑️ Supprimer cette page'},3000);return}
+ delete e.target.dataset.ok;e.target.textContent='🗑️ Supprimer cette page';const p=custom.pages[id];delete custom.pages[id];const h=p.hub;custom.order[h]=(custom.order[h]||[]).filter(x=>x!==id);kset('custom',custom);back()};
+document.addEventListener('gesturestart',e=>e.preventDefault());
+
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js')}catch(e){}
+(async()=>{const c=await kget('custom');if(c)custom=c;for(const k in (custom.userPages||{}))BASE[k]={name:custom.userPages[k].name,cols:6,cells:[]};const s=await kget('settings');if(s)Object.assign(settings,s);render();renderMsg()})();
+}
+</script>
+</body>
+</html>

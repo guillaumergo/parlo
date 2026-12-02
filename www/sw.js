@@ -83,6 +83,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // ARASAAC et autres sites : réseau normal
   if (url.pathname.endsWith('/precache.json')) return;
+  if (url.pathname.includes('/v2/')) return; // prototype v2 : il a son propre service worker
 
   event.respondWith((async () => {
     // Page d'accueil : toujours la version en cache
